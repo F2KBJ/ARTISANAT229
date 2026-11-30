@@ -1,6 +1,6 @@
 // Service worker : permet d'ouvrir le site sans connexion.
-const V = "artisanat-v7";
-const PHOTOS = "photos-v1";
+const V = "artisanat-v8";
+const PHOTOS = "photos-v2"; // nouveau nom : supprime les anciennes copies « opaques » qui cassaient les cartes
 const BASE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -20,15 +20,16 @@ self.addEventListener("fetch", (e) => {
   if (r.method !== "GET") return;
   const u = new URL(r.url);
 
-  // Photos Cloudinary : cache d'abord
+  // Photos Cloudinary. Seules les requêtes « cors » (images dessinées sur les cartes et les attestations)
+  // sont mises en cache. Une réponse opaque n'est jamais renvoyée : le navigateur la refuse pour un canvas.
   if (u.hostname === "res.cloudinary.com") {
     e.respondWith(
       caches.open(PHOTOS).then(async (c) => {
         const hit = await c.match(r);
-        if (hit) return hit;
+        if (hit && hit.type !== "opaque") return hit;
         try {
           const net = await fetch(r);
-          if (net.ok || net.type === "opaque") c.put(r, net.clone());
+          if (r.mode === "cors" && net.ok) c.put(r, net.clone());
           return net;
         } catch { return Response.error(); }
       })
